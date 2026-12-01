@@ -1,0 +1,1 @@
+把 ColorOS 17 的「全屏时显示简洁横幅通知」变成全局生效：任何界面下的通知都用那条小号一行横幅，不再弹大卡片。只 hook SystemUI 里 FullScreenBannerHelper#isSimpleBannerEnable 的全屏判定，来电/闹钟等带 fullScreenIntent 的通知保持原样。LSPosed，LibXposed API 102，作用域仅 com.android.systemui。
