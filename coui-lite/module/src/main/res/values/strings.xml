@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="module_name">COUI 横幅精简</string>
+    <string name="module_desc">ColorOS 横幅通知紧凑化：去除「浮窗回复」按钮、压缩留白与行数，缩小横幅占用面积（LibXposed API 102，作用 com.android.systemui）</string>
+</resources>

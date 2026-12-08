@@ -1,0 +1,8 @@
+.gradle/
+build/
+dist/*.idsig
+local.properties
+gradle-8.7/
+sdkroot/
+armtools/
+*.zip

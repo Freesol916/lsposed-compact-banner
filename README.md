@@ -1,3 +1,14 @@
+# lsposed-compact-banner
+
+这个仓库现在包含两个互不影响的 ColorOS 17 横幅模块，按需二选一安装（也可以同时装，作用点不同）：
+
+| 模块 | 包名 | 做什么 | 产物 |
+|---|---|---|---|
+| **全局简洁横幅**（本页正文） | `io.github.freesol916.compactbanner` | 让系统的「简洁横幅」在**任何界面**都生效 | `dist/compactbanner-1.0.apk` |
+| **COUI 横幅精简**（[coui-lite](coui-lite/README.md)） | `com.dsh.couihead` | 改造普通 heads-up：合并成一行、去浮窗回复按钮、模糊/玻璃/透明度可调 | `dist/couiheadsup-2.9.apk` |
+
+---
+
 # 全局简洁横幅（ColorOS 17）
 
 **简体中文** | [English](README.en.md)
