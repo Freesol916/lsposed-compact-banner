@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
@@ -75,6 +76,7 @@ private val TABS = listOf(
 @Composable
 private fun AppScaffold() {
     var tab by remember { mutableStateOf(0) }
+    val colors = CouiPageDefaults.themeColors()
     Scaffold(
         bottomBar = {
             NavigationBar(
@@ -84,29 +86,32 @@ private fun AppScaffold() {
             )
         },
     ) { padding ->
-        val colors = CouiPageDefaults.themeColors()
-        Column(
+        AnimatedContent(
+            targetState = tab,
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(padding)
-                .padding(bottom = 24.dp),
-        ) {
-            // COUI 弹簧参数换算：response 0.35 / bounce 0.1 → stiffness 700 / damping 0.9
-            AnimatedContent(
-                targetState = tab,
-                transitionSpec = {
-                    val floatSpec = spring<Float>(dampingRatio = 0.9f, stiffness = 700f)
-                    val offsetSpec = spring<IntOffset>(dampingRatio = 0.9f, stiffness = 700f)
-                    val forward = targetState > initialState
-                    (fadeIn(floatSpec) + slideInHorizontally(offsetSpec) { if (forward) it / 10 else -it / 10 })
-                        .togetherWith(
-                            fadeOut(spring<Float>(dampingRatio = 1f, stiffness = 900f)) +
-                                slideOutHorizontally(offsetSpec) { if (forward) -it / 14 else it / 14 }
-                        )
-                },
-                label = "tab",
-            ) { index ->
+                .padding(padding),
+            contentAlignment = Alignment.TopStart,
+            transitionSpec = {
+                // COUI 弹簧参数换算：response 0.35 / bounce 0.1 → stiffness 700 / damping 0.9
+                val floatSpec = spring<Float>(dampingRatio = 0.9f, stiffness = 700f)
+                val offsetSpec = spring<IntOffset>(dampingRatio = 0.9f, stiffness = 700f)
+                val forward = targetState > initialState
+                (fadeIn(floatSpec) + slideInHorizontally(offsetSpec) { if (forward) it / 10 else -it / 10 })
+                    .togetherWith(
+                        fadeOut(spring<Float>(dampingRatio = 1f, stiffness = 900f)) +
+                            slideOutHorizontally(offsetSpec) { if (forward) -it / 14 else it / 14 }
+                    )
+            },
+            label = "tab",
+        ) { index ->
+            // 每个 Tab 自己持有滚动容器，避免两页共用同一个 Column 造成叠压
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = 24.dp),
+            ) {
                 when (index) {
                     0 -> ContentTab(colors)
                     1 -> LookTab(colors)
