@@ -1,5 +1,6 @@
 package io.github.freesol916.bannerlite;
 
+import android.graphics.Paint;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
@@ -115,6 +116,71 @@ public final class BannerLook {
         } catch (Throwable t) {
             CouiHeadModule.log("applyGlass failed", t);
         }
+    }
+
+    // ------------------------------------------------------------------ 绘制接管
+
+    private static Paint glowPaint;
+    private static Paint edgePaint;
+    private static int cachedLevel = -1;
+
+    /**
+     * 在 ColorOS 自己的材质绘制完成后，往同一个 Canvas 上叠一层液态玻璃：
+     * 顶部白色高光渐变 + 一圈极细亮边。圆角取系统当前的 clip 半径，
+     * 所以跟着横幅本身的圆角走，不会突出来。
+     */
+    public static void drawGlassOverlay(android.graphics.Canvas canvas,
+                                        Drawable base,
+                                        Object ext) {
+        if (canvas == null || base == null) {
+            return;
+        }
+        android.graphics.Rect bounds = base.getBounds();
+        if (bounds.width() <= 0 || bounds.height() <= 0) {
+            return;
+        }
+        int level = Config.glassLevel();
+        if (glowPaint == null || cachedLevel != level) {
+            rebuildPaints(level);
+        }
+        float radius = radiusOf(ext, "getClipTopRadius", bounds.width() * 0.06f);
+
+        int topAlpha = Math.min(255, Math.round(level * 0.55f));
+        glowPaint.setShader(new android.graphics.LinearGradient(
+                0, bounds.top, 0, bounds.top + bounds.height() * 0.55f,
+                (topAlpha << 24) | 0xFFFFFF,
+                0x00FFFFFF,
+                android.graphics.Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(bounds.left, bounds.top, bounds.right, bounds.bottom,
+                radius, radius, glowPaint);
+
+        canvas.drawRoundRect(bounds.left, bounds.top, bounds.right, bounds.bottom,
+                radius, radius, edgePaint);
+
+        logOnce("glassdraw:" + level, "glass drawn on native canvas, level=" + level);
+    }
+
+    private static void rebuildPaints(int level) {
+        cachedLevel = level;
+        glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        edgePaint.setStyle(Paint.Style.STROKE);
+        edgePaint.setStrokeWidth(Math.max(1f, 1.5f));
+        edgePaint.setColor((Math.min(255, Math.round(level * 0.45f)) << 24) | 0xFFFFFF);
+    }
+
+    private static float radiusOf(Object ext, String method, float fallback) {
+        try {
+            Object v = ext.getClass().getMethod(method).invoke(ext);
+            if (v instanceof Float) {
+                float f = (Float) v;
+                if (f > 0f && f < 400f) {
+                    return f;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return fallback;
     }
 
     // ------------------------------------------------------------------ 工具

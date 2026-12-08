@@ -231,7 +231,7 @@ private fun AboutContent(colors: com.itos.coui.layout.CouiPageColors, onOpenGuid
     Group(title = "更多", colors = colors) {
         NavRow("使用说明", "首次使用、参数含义与注意事项", colors, onClick = onOpenGuide)
         Divider()
-        InfoRow("版本", "4.3 · COUI-Kit 17.0.0", colors)
+        InfoRow("版本", "4.4 · COUI-Kit 17.0.0", colors)
     }
     Group(footer = "界面基于 COUI-Kit（io.github.itoseo:coui）与 Jetpack Compose 构建", colors = colors) {
         InfoRow("作用进程", "com.android.systemui", colors)
