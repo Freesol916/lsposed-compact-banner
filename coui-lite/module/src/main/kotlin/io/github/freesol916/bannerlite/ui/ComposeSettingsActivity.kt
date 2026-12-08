@@ -1,7 +1,8 @@
-package com.dsh.couihead.ui
+package io.github.freesol916.bannerlite.ui
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.spring
@@ -28,6 +29,10 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,7 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.dsh.couihead.Config
+import io.github.freesol916.bannerlite.Config
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Divider
 import com.itos.coui.layout.Group
@@ -57,6 +62,9 @@ import com.itos.coui.theme.CouiTheme
 class ComposeSettingsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 沉浸式：内容延伸到状态栏与导航栏下方，由 COUI Scaffold 的 windowInsets 负责安全区
+        // 默认即为透明栏 + 图标按深浅色自动反色
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         Config.bind(getSharedPreferences(Config.GROUP, MODE_PRIVATE))
         setContent {
@@ -75,42 +83,33 @@ private val TABS = listOf(
 
 @Composable
 private fun AppScaffold() {
-    var tab by remember { mutableStateOf(0) }
     val colors = CouiPageDefaults.themeColors()
+    // 三页横向 Pager：左右滑动跟手切换，底栏高亮跟随
+    val pagerState = rememberPagerState(pageCount = { TABS.size })
+    val scope = rememberCoroutineScope()
+
     Scaffold(
         bottomBar = {
             NavigationBar(
                 items = TABS,
-                selectedIndex = tab,
-                onSelection = { tab = it },
+                selectedIndex = pagerState.currentPage,
+                onSelection = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
             )
         },
     ) { padding ->
-        AnimatedContent(
-            targetState = tab,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentAlignment = Alignment.TopStart,
-            transitionSpec = {
-                // COUI 弹簧参数换算：response 0.35 / bounce 0.1 → stiffness 700 / damping 0.9
-                val floatSpec = spring<Float>(dampingRatio = 0.9f, stiffness = 700f)
-                val offsetSpec = spring<IntOffset>(dampingRatio = 0.9f, stiffness = 700f)
-                val forward = targetState > initialState
-                (fadeIn(floatSpec) + slideInHorizontally(offsetSpec) { if (forward) it / 10 else -it / 10 })
-                    .togetherWith(
-                        fadeOut(spring<Float>(dampingRatio = 1f, stiffness = 900f)) +
-                            slideOutHorizontally(offsetSpec) { if (forward) -it / 14 else it / 14 }
-                    )
-            },
-            label = "tab",
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+            beyondViewportPageCount = 1,
         ) { index ->
-            // 每个 Tab 自己持有滚动容器，避免两页共用同一个 Column 造成叠压
+            // 每页自己持有滚动容器；scaffold 的 padding 放在 verticalScroll 之后，
+            // 这样底部留白属于可滚动内容，滚到底时最后一项不会被浮动底栏压住。
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(bottom = 24.dp),
+                    .padding(padding)
+                    .padding(bottom = 12.dp),
             ) {
                 when (index) {
                     0 -> ContentTab(colors)
@@ -204,7 +203,7 @@ private fun AboutTab(colors: com.itos.coui.layout.CouiPageColors) {
     Group(title = "更多", colors = colors) {
         NavRow("使用说明", "首次使用、参数含义与注意事项", colors) { showGuide = true }
         Divider()
-        InfoRow("版本", "2.9 · COUI-Kit 17.0.0", colors)
+        InfoRow("版本", "4.0 · COUI-Kit 17.0.0", colors)
     }
     Group(footer = "界面基于 COUI-Kit（io.github.itoseo:coui）与 Jetpack Compose 构建", colors = colors) {
         InfoRow("作用进程", "com.android.systemui", colors)

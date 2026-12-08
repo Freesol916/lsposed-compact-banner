@@ -1,4 +1,4 @@
-package com.dsh.couihead;
+package io.github.freesol916.bannerlite;
 
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;

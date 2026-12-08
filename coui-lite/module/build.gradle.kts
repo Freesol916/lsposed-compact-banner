@@ -5,15 +5,15 @@ plugins {
 }
 
 android {
-    namespace = "com.dsh.couihead"
+    namespace = "io.github.freesol916.bannerlite"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.dsh.couihead"
+        applicationId = "io.github.freesol916.bannerlite"
         minSdk = 34
         targetSdk = 34
-        versionCode = 29
-        versionName = "2.9"
+        versionCode = 40
+        versionName = "4.0"
     }
 
     buildFeatures {

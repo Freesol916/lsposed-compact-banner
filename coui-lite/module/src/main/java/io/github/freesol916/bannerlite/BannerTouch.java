@@ -1,4 +1,4 @@
-package com.dsh.couihead;
+package io.github.freesol916.bannerlite;
 
 import android.view.MotionEvent;
 import android.view.View;
