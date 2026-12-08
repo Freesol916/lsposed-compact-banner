@@ -3,6 +3,13 @@ package com.dsh.couihead.ui
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,6 +31,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.dsh.couihead.Config
@@ -83,10 +92,26 @@ private fun AppScaffold() {
                 .padding(padding)
                 .padding(bottom = 24.dp),
         ) {
-            when (tab) {
-                0 -> ContentTab(colors)
-                1 -> LookTab(colors)
-                else -> AboutTab(colors)
+            // COUI 弹簧参数换算：response 0.35 / bounce 0.1 → stiffness 700 / damping 0.9
+            AnimatedContent(
+                targetState = tab,
+                transitionSpec = {
+                    val floatSpec = spring<Float>(dampingRatio = 0.9f, stiffness = 700f)
+                    val offsetSpec = spring<IntOffset>(dampingRatio = 0.9f, stiffness = 700f)
+                    val forward = targetState > initialState
+                    (fadeIn(floatSpec) + slideInHorizontally(offsetSpec) { if (forward) it / 10 else -it / 10 })
+                        .togetherWith(
+                            fadeOut(spring<Float>(dampingRatio = 1f, stiffness = 900f)) +
+                                slideOutHorizontally(offsetSpec) { if (forward) -it / 14 else it / 14 }
+                        )
+                },
+                label = "tab",
+            ) { index ->
+                when (index) {
+                    0 -> ContentTab(colors)
+                    1 -> LookTab(colors)
+                    else -> AboutTab(colors)
+                }
             }
         }
     }
@@ -161,15 +186,20 @@ private fun AboutTab(colors: com.itos.coui.layout.CouiPageColors) {
         return
     }
     PageHeader("关于", "COUI 横幅精简", colors)
+    val context = LocalContext.current
     Group(title = "联系方式", colors = colors) {
-        InfoRow("GitHub", "github.com/Freesol916", colors)
+        NavRow("GitHub", "github.com/Freesol916", colors) {
+            openUrl(context, "https://github.com/Freesol916")
+        }
         Divider()
-        InfoRow("酷安", "@Freesol916", colors)
+        NavRow("酷安", "@Freesol916", colors) {
+            openUrl(context, "https://www.coolapk.com/u/Freesol916")
+        }
     }
     Group(title = "更多", colors = colors) {
         NavRow("使用说明", "首次使用、参数含义与注意事项", colors) { showGuide = true }
         Divider()
-        InfoRow("版本", "2.8 · COUI-Kit 17.0.0", colors)
+        InfoRow("版本", "2.9 · COUI-Kit 17.0.0", colors)
     }
     Group(footer = "界面基于 COUI-Kit（io.github.itoseo:coui）与 Jetpack Compose 构建", colors = colors) {
         InfoRow("作用进程", "com.android.systemui", colors)
@@ -204,6 +234,17 @@ private fun GuidePage(colors: com.itos.coui.layout.CouiPageColors, onBack: () ->
         InfoRow("背景模糊", "控制 ColorOS 横幅材质模糊的开关", colors)
         Divider()
         InfoRow("液态玻璃光效", "叠加顶部高光与细描边，强度可调", colors)
+    }
+}
+
+private fun openUrl(context: android.content.Context, url: String) {
+    try {
+        context.startActivity(
+            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    } catch (t: Throwable) {
+        android.widget.Toast.makeText(context, "打不开链接：$url", android.widget.Toast.LENGTH_SHORT).show()
     }
 }
 

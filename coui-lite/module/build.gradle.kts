@@ -12,8 +12,8 @@ android {
         applicationId = "com.dsh.couihead"
         minSdk = 34
         targetSdk = 34
-        versionCode = 3
-        versionName = "3.0-compose"
+        versionCode = 29
+        versionName = "2.9"
     }
 
     buildFeatures {

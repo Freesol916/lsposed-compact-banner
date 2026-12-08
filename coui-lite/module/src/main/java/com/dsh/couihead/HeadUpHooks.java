@@ -32,6 +32,8 @@ final class HeadUpHooks {
             "com.android.systemui.statusbar.notification.headsup.HeadsUpManagerImpl";
     static final String CLS_OPLUS_HUN_MANAGER =
             "com.oplus.systemui.notification.headsup.OplusHeadsUpManagerExImpl";
+    static final String CLS_BACKGROUND_VIEW =
+            "com.android.systemui.statusbar.notification.row.NotificationBackgroundView";
     static final String CLS_EXPANDABLE_ROW =
             "com.android.systemui.statusbar.notification.row.ExpandableNotificationRow";
 
@@ -88,6 +90,15 @@ final class HeadUpHooks {
             }, "HeadsUpLayout.setHeadsUpBlur");
         }
 
+        // 2.9 材质：系统会反复调用 setRadius / setDrawableAlpha / setBlurBackgroundEnabled
+        //     覆盖外观，所以必须在这个入口改写参数，而不是设置一次。
+        Class<?> bgView = load(cl, CLS_BACKGROUND_VIEW);
+        if (bgView != null) {
+            installMaterialHooks(m, bgView);
+        } else {
+            m.log(5, CouiHeadModule.TAG, "NotificationBackgroundView not found");
+        }
+
         // 3. 横幅管理器：按应用屏蔽 / 常驻延长
         installManagerHooks(m, cl);
 
@@ -107,6 +118,50 @@ final class HeadUpHooks {
                 return r;
             }, "ExpandableNotificationRow.onNotificationUpdated");
         }
+    }
+
+    /** 圆角 / 透明度 / 模糊：在系统每次写入时把参数换成用户配置值。 */
+    private static void installMaterialHooks(XposedModule m, Class<?> bgView) {
+        hookNamed(m, bgView, "setRadius", chain -> {
+            if (!Config.enabled() || Config.radiusDp() <= 0) {
+                return chain.proceed();
+            }
+            java.util.List<Object> args = new java.util.ArrayList<>(chain.getArgs());
+            float r = Config.radiusDp() * densityOf(chain.getThisObject());
+            for (int i = 0; i < Math.min(2, args.size()); i++) {
+                if (args.get(i) instanceof Float) {
+                    args.set(i, r);
+                }
+            }
+            CouiHeadModule.logOnce("radius:" + Config.radiusDp(),
+                    "setRadius overridden to " + Config.radiusDp() + "dp");
+            return chain.proceed(args.toArray());
+        }, "NotificationBackgroundView.setRadius");
+
+        hookNamed(m, bgView, "setDrawableAlpha", chain -> {
+            if (!Config.enabled() || Config.bgAlpha() >= 100) {
+                return chain.proceed();
+            }
+            CouiHeadModule.logOnce("alpha:" + Config.bgAlpha(),
+                    "setDrawableAlpha overridden to " + Config.bgAlpha() + "%");
+            return chain.proceed(new Object[]{Config.bgAlpha() * 255 / 100});
+        }, "NotificationBackgroundView.setDrawableAlpha");
+
+        hookNamed(m, bgView, "setBlurBackgroundEnabled", chain -> {
+            if (!Config.enabled()) {
+                return chain.proceed();
+            }
+            CouiHeadModule.logOnce("blur:" + Config.blurEnabled(),
+                    "setBlurBackgroundEnabled overridden to " + Config.blurEnabled());
+            return chain.proceed(new Object[]{Config.blurEnabled()});
+        }, "NotificationBackgroundView.setBlurBackgroundEnabled");
+    }
+
+    private static float densityOf(Object view) {
+        if (view instanceof View) {
+            return ((View) view).getResources().getDisplayMetrics().density;
+        }
+        return 3f;
     }
 
     /**
