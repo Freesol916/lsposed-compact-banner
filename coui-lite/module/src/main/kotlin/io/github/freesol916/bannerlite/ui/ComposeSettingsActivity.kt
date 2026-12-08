@@ -3,6 +3,7 @@ package io.github.freesol916.bannerlite.ui
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.spring
@@ -11,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -185,12 +187,38 @@ private fun LookTab(colors: com.itos.coui.layout.CouiPageColors) {
 @Composable
 private fun AboutTab(colors: com.itos.coui.layout.CouiPageColors) {
     var showGuide by remember { mutableStateOf(false) }
-    if (showGuide) {
-        GuidePage(colors) { showGuide = false }
-        return
+    BackHandler(enabled = showGuide) { showGuide = false }
+
+    AnimatedContent(
+        targetState = showGuide,
+        contentAlignment = Alignment.TopStart,
+        transitionSpec = {
+            val floatSpec = spring<Float>(dampingRatio = 0.9f, stiffness = 700f)
+            val offsetSpec = spring<IntOffset>(dampingRatio = 0.9f, stiffness = 700f)
+            if (targetState) {
+                // 进入说明页：从右侧推入
+                (fadeIn(floatSpec) + slideInHorizontally(offsetSpec) { it / 5 })
+                    .togetherWith(fadeOut(floatSpec) + slideOutHorizontally(offsetSpec) { -it / 8 })
+            } else {
+                // 返回：向右退出
+                (fadeIn(floatSpec) + slideInHorizontally(offsetSpec) { -it / 5 })
+                    .togetherWith(fadeOut(floatSpec) + slideOutHorizontally(offsetSpec) { it / 8 })
+            }
+        },
+        label = "about",
+    ) { guide ->
+        if (guide) {
+            GuideContent(colors) { showGuide = false }
+        } else {
+            AboutContent(colors) { showGuide = true }
+        }
     }
-    PageHeader("关于", "COUI 横幅精简", colors)
+}
+
+@Composable
+private fun AboutContent(colors: com.itos.coui.layout.CouiPageColors, onOpenGuide: () -> Unit) {
     val context = LocalContext.current
+    PageHeader("关于", "COUI 横幅精简", colors)
     Group(title = "联系方式", colors = colors) {
         NavRow("GitHub", "github.com/Freesol916", colors) {
             openUrl(context, "https://github.com/Freesol916")
@@ -201,9 +229,9 @@ private fun AboutTab(colors: com.itos.coui.layout.CouiPageColors) {
         }
     }
     Group(title = "更多", colors = colors) {
-        NavRow("使用说明", "首次使用、参数含义与注意事项", colors) { showGuide = true }
+        NavRow("使用说明", "首次使用、参数含义与注意事项", colors, onClick = onOpenGuide)
         Divider()
-        InfoRow("版本", "4.2 · COUI-Kit 17.0.0", colors)
+        InfoRow("版本", "4.3 · COUI-Kit 17.0.0", colors)
     }
     Group(footer = "界面基于 COUI-Kit（io.github.itoseo:coui）与 Jetpack Compose 构建", colors = colors) {
         InfoRow("作用进程", "com.android.systemui", colors)
@@ -211,11 +239,16 @@ private fun AboutTab(colors: com.itos.coui.layout.CouiPageColors) {
 }
 
 @Composable
-private fun GuidePage(colors: com.itos.coui.layout.CouiPageColors, onBack: () -> Unit) {
-    Spacer(Modifier.height(8.dp))
-    Group(colors = colors) {
-        NavRow("返回", "回到关于", colors, back = true) { onBack() }
-    }
+private fun GuideContent(colors: com.itos.coui.layout.CouiPageColors, onBack: () -> Unit) {
+    // 轻量返回：一行小字，不占整块卡片；返回手势同样可用
+    Text(
+        text = "\u2039 返回",
+        kind = CouiTextKind.ItemSummary,
+        color = colors.accent,
+        modifier = Modifier
+            .padding(start = 20.dp, top = 12.dp)
+            .clickable(onClick = onBack),
+    )
     PageHeader("使用说明", "首次使用与参数含义", colors)
     Group(title = "首次使用", colors = colors) {
         InfoRow("1. 启用模块", "在 LSPosed 中打开本模块", colors)
@@ -227,11 +260,11 @@ private fun GuidePage(colors: com.itos.coui.layout.CouiPageColors, onBack: () ->
         InfoRow("4. 调整参数", "之后所有参数改动即时生效，无需再次重启", colors)
     }
     Group(title = "参数含义", colors = colors) {
-        InfoRow("简洁模式", "压缩留白、限制行数并收紧卡片高度", colors)
+        InfoRow("群名与消息合并一行", "拼成「群名 · 消息」，超长省略", colors)
         Divider()
-        InfoRow("群名与消息合并一行", "把群名和消息拼成「群名 · 消息」，超长省略", colors)
+        InfoRow("隐藏横幅头部", "去掉应用名、时间与箭头，保留头像", colors)
         Divider()
-        InfoRow("点击横幅无反应", "点击不触发小窗回复，只有下拉手势才会拉出", colors)
+        InfoRow("点击横幅无反应", "点击不触发小窗回复，只有下拉手势才拉出", colors)
         Divider()
         InfoRow("横幅停留时长", "0 表示跟随系统，1-30 秒可自由设置", colors)
         Divider()
