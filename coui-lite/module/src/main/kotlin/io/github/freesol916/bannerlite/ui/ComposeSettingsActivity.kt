@@ -196,14 +196,14 @@ private fun AboutTab(colors: com.itos.coui.layout.CouiPageColors) {
             openUrl(context, "https://github.com/Freesol916")
         }
         Divider()
-        NavRow("酷安", "@Freesol916", colors) {
-            openUrl(context, "https://www.coolapk.com/u/Freesol916")
+        NavRow("酷安", "丁丁兄弟 · 3408570", colors) {
+            openUrl(context, "https://www.coolapk.com/u/3408570")
         }
     }
     Group(title = "更多", colors = colors) {
         NavRow("使用说明", "首次使用、参数含义与注意事项", colors) { showGuide = true }
         Divider()
-        InfoRow("版本", "4.0 · COUI-Kit 17.0.0", colors)
+        InfoRow("版本", "4.2 · COUI-Kit 17.0.0", colors)
     }
     Group(footer = "界面基于 COUI-Kit（io.github.itoseo:coui）与 Jetpack Compose 构建", colors = colors) {
         InfoRow("作用进程", "com.android.systemui", colors)
