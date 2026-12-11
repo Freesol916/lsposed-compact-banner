@@ -214,7 +214,7 @@ private fun AboutContent(colors: com.itos.coui.layout.CouiPageColors, onOpenGuid
             restartSystemUi(context)
         }
         Divider()
-        InfoRow("版本", "4.9 · COUI-Kit 17.0.0", colors)
+        InfoRow("版本", "4.10 · COUI-Kit 17.0.0", colors)
         Divider()
         InfoRow("作用进程", "com.android.systemui", colors)
     }

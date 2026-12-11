@@ -3,7 +3,7 @@
 <p>
   <img alt="android" src="https://img.shields.io/badge/ColorOS_17-Android_17_/SDK_37-374151?style=flat-square">
   <img alt="lsposed" src="https://img.shields.io/badge/LibXposed-API_102-7c3aed?style=flat-square">
-  <img alt="version" src="https://img.shields.io/badge/version-4.9-2563eb?style=flat-square">
+  <img alt="version" src="https://img.shields.io/badge/version-4.10-2563eb?style=flat-square">
   <img alt="scope" src="https://img.shields.io/badge/scope-com.android.systemui-1f2937?style=flat-square">
   <img alt="license" src="https://img.shields.io/badge/license-Apache--2.0-16a34a?style=flat-square">
 </p>
@@ -26,7 +26,6 @@ ColorOS 17 的通知横幅（heads-up）默认是一张大卡片：应用名、�
 | 文字 | 去除「浮窗回复」按钮 | 隐藏按钮并拦截浮窗回复入口 |
 | 尺寸与行为 | 留白压缩 | 40–100%，越小越紧凑 |
 | 尺寸与行为 | 横幅停留时长 | 0 = 跟随系统，1–30 秒自由设置 |
-| 材质 | 背景模糊 | ColorOS 横幅材质模糊的开关 |
 | 材质 | 背景不透明度 | 10–100% |
 | 形状 | 横幅圆角 | 0–40dp |
 | 形状 | 左右边距 | 0–40dp |
@@ -70,7 +69,7 @@ id=title + id=text         → 合并成一行
 
 ## 安装
 
-1. 安装 Release 里的 APK（最新 `bannerlite-4.9`）
+1. 安装 Release 里的 APK（最新 `bannerlite-4.10`）
 2. LSPosed 中启用模块，作用域勾选 **系统界面**（`com.android.systemui`）
 3. 重启一次 System UI
 4. 打开模块 App 调参，改动即时生效，不用再重启

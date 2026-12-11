@@ -46,12 +46,12 @@ public final class BannerLook {
         logOnce("blur:" + Config.blurEnabled(),
                 "setBlurBackgroundEnabled(" + Config.blurEnabled() + ") ok=" + blurOk);
 
+        // 不透明度要无条件写一次：系统启动横幅时可能自带一个很低的 alpha，
+        // 只在 <100% 时才设置会让「100%」这种默认值变成没人管，横幅就透成一片。
         int alphaPct = Config.bgAlpha();
-        if (alphaPct < 100) {
-            boolean ok = invoke(bg, "setDrawableAlpha", new Class<?>[]{int.class},
-                    alphaPct * 255 / 100);
-            logOnce("alpha:" + alphaPct, "setDrawableAlpha(" + alphaPct + "%) ok=" + ok);
-        }
+        boolean alphaOk = invoke(bg, "setDrawableAlpha", new Class<?>[]{int.class},
+                alphaPct * 255 / 100);
+        logOnce("alpha:" + alphaPct, "setDrawableAlpha(" + alphaPct + "%) ok=" + alphaOk);
 
         int radiusDp = Config.radiusDp();
         if (radiusDp > 0) {

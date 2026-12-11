@@ -54,7 +54,7 @@ public final class Config {
     public static final int     D_TEXT_GAP    = 2;
     public static final int     D_V_PAD       = 8;
     public static final int     D_DWELL       = 0;
-    public static final boolean D_BLUR        = true;
+    public static final boolean D_BLUR        = false;
 
     private static volatile SharedPreferences sp;
 

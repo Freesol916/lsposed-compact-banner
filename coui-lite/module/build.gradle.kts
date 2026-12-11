@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.freesol916.bannerlite"
         minSdk = 34
         targetSdk = 34
-        versionCode = 49
-        versionName = "4.9"
+        versionCode = 410
+        versionName = "4.10"
     }
 
     buildFeatures {
