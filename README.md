@@ -3,14 +3,14 @@
 <p>
   <img alt="android" src="https://img.shields.io/badge/ColorOS_17-Android_17_/SDK_37-374151?style=flat-square">
   <img alt="lsposed" src="https://img.shields.io/badge/LibXposed-API_102-7c3aed?style=flat-square">
-  <img alt="version" src="https://img.shields.io/badge/version-4.2-2563eb?style=flat-square">
+  <img alt="version" src="https://img.shields.io/badge/version-4.9-2563eb?style=flat-square">
   <img alt="scope" src="https://img.shields.io/badge/scope-com.android.systemui-1f2937?style=flat-square">
   <img alt="license" src="https://img.shields.io/badge/license-Apache--2.0-16a34a?style=flat-square">
 </p>
 
 ColorOS 17 的通知横幅（heads-up）默认是一张大卡片：应用名、时间、群名、消息、浮窗回复按钮各占一行，挡屏幕，还容易误触跳进小窗。
 
-这个模块把它压成一行，去掉多余按钮，并把模糊、透明度、液态玻璃光效这些材质参数开放出来调。
+这个模块把它压成一行，去掉多余按钮，并把模糊、透明度、圆角这些材质参数开放出来调。
 
 - 作用域：`com.android.systemui`（`staticScope=true`）
 - 框架：LSPosed / LibXposed **API 102**
@@ -27,8 +27,6 @@ ColorOS 17 的通知横幅（heads-up）默认是一张大卡片：应用名、�
 | 尺寸与行为 | 留白压缩 | 40–100%，越小越紧凑 |
 | 尺寸与行为 | 横幅停留时长 | 0 = 跟随系统，1–30 秒自由设置 |
 | 材质 | 背景模糊 | ColorOS 横幅材质模糊的开关 |
-| 材质 | 液态玻璃光效 | 叠加顶部高光与细描边，模拟玻璃质感 |
-| 材质 | 光效强度 | 0–100% |
 | 材质 | 背景不透明度 | 10–100% |
 | 形状 | 横幅圆角 | 0–40dp |
 | 形状 | 左右边距 | 0–40dp |
@@ -72,10 +70,11 @@ id=title + id=text         → 合并成一行
 
 ## 安装
 
-1. 安装 Release 里的 APK（最新 `bannerlite-4.2`）
+1. 安装 Release 里的 APK（最新 `bannerlite-4.9`）
 2. LSPosed 中启用模块，作用域勾选 **系统界面**（`com.android.systemui`）
 3. 重启一次 System UI
 4. 打开模块 App 调参，改动即时生效，不用再重启
+5. 换过模块版本或改过 hooks 时，进「关于」点一次「重启系统界面」即可（需要 root）
 
 ## 构建
 

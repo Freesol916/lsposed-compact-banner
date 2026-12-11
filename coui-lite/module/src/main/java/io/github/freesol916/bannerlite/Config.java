@@ -32,8 +32,6 @@ public final class Config {
     public static final String K_V_PAD        = "vPadDp";         // 内容区上下内边距
     public static final String K_DWELL        = "dwellSec";       // 横幅停留秒数，0=跟随系统
     public static final String K_BLUR         = "blurEnabled";    // 横幅背景模糊开关
-    public static final String K_GLASS        = "glassEnabled";   // 液态玻璃光效
-    public static final String K_GLASS_LEVEL  = "glassLevel";     // 光效强度 0-100
 
     public static final boolean D_ENABLED     = true;
     public static final boolean D_COMPACT     = true;
@@ -57,8 +55,6 @@ public final class Config {
     public static final int     D_V_PAD       = 8;
     public static final int     D_DWELL       = 0;
     public static final boolean D_BLUR        = true;
-    public static final boolean D_GLASS       = false;
-    public static final int     D_GLASS_LEVEL = 60;
 
     private static volatile SharedPreferences sp;
 
@@ -158,8 +154,6 @@ public final class Config {
 
     public static int dwellSec()           { int v = getInt(K_DWELL, D_DWELL); return v <= 0 ? 0 : Math.min(v, 120); }
     public static boolean blurEnabled()    { return getBool(K_BLUR, D_BLUR); }
-    public static boolean glassEnabled()   { return getBool(K_GLASS, D_GLASS); }
-    public static int glassLevel()         { int v = getInt(K_GLASS_LEVEL, D_GLASS_LEVEL); return Math.max(0, Math.min(v, 100)); }
     public static boolean mergeTitleBody() { return getBool(K_MERGE, D_MERGE); }
     public static boolean blockClick()     { return getBool(K_BLOCK_CLICK, D_BLOCK_CLICK); }
     public static int textGapDp()          { int v = getInt(K_TEXT_GAP, D_TEXT_GAP); return Math.max(0, Math.min(v, 16)); }

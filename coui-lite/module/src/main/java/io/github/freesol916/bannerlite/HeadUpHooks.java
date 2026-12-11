@@ -101,34 +101,6 @@ final class HeadUpHooks {
             m.log(5, CouiHeadModule.TAG, "NotificationBackgroundView not found");
         }
 
-        // 2.95 液态玻璃：接管 ColorOS 真正绘制材质的入口
-        //      NotificationBackgroundViewExtImp.draw(Canvas, Drawable)
-        //      在系统绘制完之后叠加高光与描边，才能保证不被后续重绘覆盖。
-        Class<?> bgExt = load(cl, CLS_BG_EXT);
-        if (bgExt != null) {
-            hookNamed(m, bgExt, "draw", chain -> {
-                Object result = chain.proceed();
-                if (Config.enabled() && Config.glassEnabled()) {
-                    try {
-                        Object canvas = chain.getArg(0);
-                        Object drawable = chain.getArg(1);
-                        if (canvas instanceof android.graphics.Canvas
-                                && drawable instanceof android.graphics.drawable.Drawable) {
-                            BannerLook.drawGlassOverlay(
-                                    (android.graphics.Canvas) canvas,
-                                    (android.graphics.drawable.Drawable) drawable,
-                                    chain.getThisObject());
-                        }
-                    } catch (Throwable t) {
-                        CouiHeadModule.log("glass overlay failed", t);
-                    }
-                }
-                return result;
-            }, "NotificationBackgroundViewExtImp.draw");
-        } else {
-            m.log(5, CouiHeadModule.TAG, "NotificationBackgroundViewExtImp not found");
-        }
-
         // 3. 横幅管理器：按应用屏蔽 / 常驻延长
         installManagerHooks(m, cl);
 

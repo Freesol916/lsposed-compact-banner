@@ -18,7 +18,7 @@ import java.lang.reflect.Method;
  * setBlurBackgroundEnabled(boolean)   背景模糊开关
  * setDrawableAlpha(int)               背景不透明度
  * setRadius(float, float, boolean)    圆角
- * setCustomBackground(Drawable)       自定义背景（液态玻璃光效走这里）
+ * setCustomBackground(Drawable)       自定义背景（预留，当前未启用）
  * </pre>
  *
  * 每一项都会打日志说明是否真的调用成功，避免“看起来改了但其实没生效”。
@@ -61,10 +61,6 @@ public final class BannerLook {
             logOnce("radius:" + radiusDp, "setRadius(" + radiusDp + "dp) ok=" + ok);
         }
 
-        if (Config.glassEnabled()) {
-            applyGlass(bg, density);
-        }
-
         int marginDp = Config.marginDp();
         if (marginDp > 0) {
             android.view.ViewGroup.LayoutParams lp = root.getLayoutParams();
@@ -78,109 +74,6 @@ public final class BannerLook {
                 }
             }
         }
-    }
-
-    /**
-     * 液态玻璃光效：在横幅原有背景之上叠一层「顶部高光 + 细亮边」，再交给
-     * setCustomBackground 接管。拿不到原背景时如实记日志，不假装生效。
-     */
-    private static void applyGlass(View bg, float density) {
-        try {
-            Drawable base = asDrawable(call(bg, "getCustomBackground", new Class<?>[]{}));
-            if (base == null) {
-                base = asDrawable(call(bg, "getBaseBackgroundLayer", new Class<?>[]{}));
-            }
-            if (base == null) {
-                logOnce("glass-nobase", "glass skipped: no base drawable");
-                return;
-            }
-            int level = Config.glassLevel();
-            int topAlpha = Math.round(level * 0.55f);
-            int edgeAlpha = Math.round(level * 0.45f);
-            int topColor = (Math.min(topAlpha, 255) << 24) | 0xFFFFFF;
-            int edgeColor = (Math.min(edgeAlpha, 255) << 24) | 0xFFFFFF;
-
-            GradientDrawable glow = new GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{topColor, 0x00FFFFFF, 0x00FFFFFF});
-            float radius = Math.max(Config.radiusDp(), 24) * density;
-            glow.setCornerRadius(radius);
-
-            GradientDrawable edge = new GradientDrawable();
-            edge.setCornerRadius(radius);
-            edge.setStroke(Math.max(1, Math.round(density)), edgeColor);
-
-            LayerDrawable layered = new LayerDrawable(new Drawable[]{base, glow, edge});
-            boolean ok = invoke(bg, "setCustomBackground", new Class<?>[]{Drawable.class}, layered);
-            logOnce("glass:" + level, "glass applied level=" + level + " ok=" + ok);
-        } catch (Throwable t) {
-            CouiHeadModule.log("applyGlass failed", t);
-        }
-    }
-
-    // ------------------------------------------------------------------ 绘制接管
-
-    private static Paint glowPaint;
-    private static Paint edgePaint;
-    private static int cachedLevel = -1;
-
-    /**
-     * 在 ColorOS 自己的材质绘制完成后，往同一个 Canvas 上叠一层液态玻璃：
-     * 顶部白色高光渐变 + 一圈极细亮边。圆角取系统当前的 clip 半径，
-     * 所以跟着横幅本身的圆角走，不会突出来。
-     */
-    public static void drawGlassOverlay(android.graphics.Canvas canvas,
-                                        Drawable base,
-                                        Object ext) {
-        if (canvas == null || base == null) {
-            return;
-        }
-        android.graphics.Rect bounds = base.getBounds();
-        if (bounds.width() <= 0 || bounds.height() <= 0) {
-            return;
-        }
-        int level = Config.glassLevel();
-        if (glowPaint == null || cachedLevel != level) {
-            rebuildPaints(level);
-        }
-        float radius = radiusOf(ext, "getClipTopRadius", bounds.width() * 0.06f);
-
-        int topAlpha = Math.min(255, Math.round(level * 0.55f));
-        glowPaint.setShader(new android.graphics.LinearGradient(
-                0, bounds.top, 0, bounds.top + bounds.height() * 0.55f,
-                (topAlpha << 24) | 0xFFFFFF,
-                0x00FFFFFF,
-                android.graphics.Shader.TileMode.CLAMP));
-        canvas.drawRoundRect(bounds.left, bounds.top, bounds.right, bounds.bottom,
-                radius, radius, glowPaint);
-
-        canvas.drawRoundRect(bounds.left, bounds.top, bounds.right, bounds.bottom,
-                radius, radius, edgePaint);
-
-        logOnce("glassdraw:" + level, "glass drawn on native canvas, level=" + level);
-    }
-
-    private static void rebuildPaints(int level) {
-        cachedLevel = level;
-        glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        edgePaint.setStyle(Paint.Style.STROKE);
-        edgePaint.setStrokeWidth(Math.max(1f, 1.5f));
-        edgePaint.setColor((Math.min(255, Math.round(level * 0.45f)) << 24) | 0xFFFFFF);
-    }
-
-    private static float radiusOf(Object ext, String method, float fallback) {
-        try {
-            Object v = ext.getClass().getMethod(method).invoke(ext);
-            if (v instanceof Float) {
-                float f = (Float) v;
-                if (f > 0f && f < 400f) {
-                    return f;
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        return fallback;
     }
 
     // ------------------------------------------------------------------ 工具
