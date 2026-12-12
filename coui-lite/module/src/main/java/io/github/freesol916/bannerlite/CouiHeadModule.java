@@ -34,7 +34,7 @@ public class CouiHeadModule extends XposedModule {
         String buildTag;
         try {
             android.content.pm.PackageInfo pi = null;
-            buildTag = "4.15";
+            buildTag = "4.16";
         } catch (Throwable t) {
             buildTag = "?";
         }

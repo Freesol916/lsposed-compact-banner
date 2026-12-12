@@ -98,6 +98,24 @@ final class BannerFit {
         return true;
     }
 
+    /**
+     * SystemUI 自己的窗口级容器。collapseChain 会从通知内容列一路往上找可压缩的父层，
+     * 一旦走到这里说明已经出了横幅范围 —— 再动它就是在改锁屏、亮度条、状态栏本身，
+     * 表现是整个界面塌掉、横幅背景消失。
+     */
+    private static boolean isSystemChrome(View v) {
+        String n = v.getClass().getSimpleName();
+        return n.contains("Keyguard")
+                || n.contains("Brightness")
+                || n.contains("Mirror")
+                || n.contains("Shade")
+                || n.contains("DisplayPanel")
+                || n.contains("RootView")
+                || n.contains("StatusBar")
+                || n.contains("NavigationBar")
+                || n.contains("Scrim");
+    }
+
     /** 判断是不是系统自绘的背景层（不靠 View.background，而是自己 onDraw）。 */
     private static boolean isSelfDrawnBackground(View v) {
         String cn = v.getClass().getSimpleName();
@@ -150,6 +168,9 @@ final class BannerFit {
             if (g == root) {
                 break;              // HeadsUpLayout 是窗口容器，尺寸由系统动画控制，不动
             }
+            if (isSystemChrome(g)) {
+                break;              // 已经出了横幅范围，别碰 SystemUI 自己的容器
+            }
             if (isSelfDrawnBackground(g)) {
                 cur = g;
                 continue;       // 背景层的高度交给系统，别改成 WRAP_CONTENT
@@ -197,11 +218,17 @@ final class BannerFit {
 
     /** 把「没有任何可见内容」的兄弟节点高度归零（不动当前内容链）。 */
     private static boolean zeroEmptySiblings(ViewGroup parent, View keep) {
+        if (isSystemChrome(parent)) {
+            return false;
+        }
         boolean changed = false;
         for (int i = 0; i < parent.getChildCount(); i++) {
             View child = parent.getChildAt(i);
             if (child == keep || child.getVisibility() == View.GONE) {
                 continue;
+            }
+            if (isSelfDrawnBackground(child) || isSystemChrome(child)) {
+                continue;       // 背景层和系统容器都不归零
             }
             if (hasVisibleContent(child)) {
                 continue;
