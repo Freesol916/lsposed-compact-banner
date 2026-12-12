@@ -68,38 +68,10 @@ final class HeadUpHooks {
             hookTouch(m, layout);
         }
 
-        // 2.8 背景模糊：ColorOS 用 setHeadsUpBlur 控制横幅材质模糊
-        if (layout != null) {
-            hookNamed(m, layout, "setHeadsUpBlur", chain -> {
-                if (!Config.enabled()) {
-                    return chain.proceed();
-                }
-                java.util.List<Object> args = new java.util.ArrayList<>(chain.getArgs());
-                boolean touched = false;
-                for (int i = 0; i < args.size(); i++) {
-                    if (args.get(i) instanceof Boolean) {
-                        args.set(i, Config.blurEnabled());
-                        touched = true;
-                        break;
-                    }
-                }
-                if (touched) {
-                    CouiHeadModule.logOnce("blur:" + Config.blurEnabled(),
-                            "headsUpBlur forced to " + Config.blurEnabled());
-                    return chain.proceed(args.toArray());
-                }
-                return chain.proceed();
-            }, "HeadsUpLayout.setHeadsUpBlur");
-        }
-
-        // 2.9 材质：系统会反复调用 setRadius / setDrawableAlpha / setBlurBackgroundEnabled
-        //     覆盖外观，所以必须在这个入口改写参数，而不是设置一次。
-        Class<?> bgView = load(cl, CLS_BACKGROUND_VIEW);
-        if (bgView != null) {
-            installMaterialHooks(m, bgView);
-        } else {
-            m.log(5, CouiHeadModule.TAG, "NotificationBackgroundView not found");
-        }
+        // 注意：这里刻意不 hook 任何背景材质入口
+        // （setHeadsUpBlur / setBlurBackgroundEnabled / setDrawableAlpha / draw）。
+        // 那些 hook 会把 ColorOS 自己的模糊材质改掉，横幅随即画不出背景，
+        // 只剩左侧图标浮在壁纸上。背景外观一律交给系统，模块只调视图层的东西。
 
         // 3. 横幅管理器：按应用屏蔽 / 常驻延长
         installManagerHooks(m, cl);
@@ -123,49 +95,6 @@ final class HeadUpHooks {
     }
 
     /** 圆角 / 透明度 / 模糊：在系统每次写入时把参数换成用户配置值。 */
-    private static void installMaterialHooks(XposedModule m, Class<?> bgView) {
-        hookNamed(m, bgView, "setRadius", chain -> {
-            if (!Config.enabled() || Config.radiusDp() <= 0) {
-                return chain.proceed();
-            }
-            java.util.List<Object> args = new java.util.ArrayList<>(chain.getArgs());
-            float r = Config.radiusDp() * densityOf(chain.getThisObject());
-            for (int i = 0; i < Math.min(2, args.size()); i++) {
-                if (args.get(i) instanceof Float) {
-                    args.set(i, r);
-                }
-            }
-            CouiHeadModule.logOnce("radius:" + Config.radiusDp(),
-                    "setRadius overridden to " + Config.radiusDp() + "dp");
-            return chain.proceed(args.toArray());
-        }, "NotificationBackgroundView.setRadius");
-
-        hookNamed(m, bgView, "setDrawableAlpha", chain -> {
-            if (!Config.enabled() || Config.bgAlpha() >= 100) {
-                return chain.proceed();
-            }
-            CouiHeadModule.logOnce("alpha:" + Config.bgAlpha(),
-                    "setDrawableAlpha overridden to " + Config.bgAlpha() + "%");
-            return chain.proceed(new Object[]{Config.bgAlpha() * 255 / 100});
-        }, "NotificationBackgroundView.setDrawableAlpha");
-
-        hookNamed(m, bgView, "setBlurBackgroundEnabled", chain -> {
-            if (!Config.enabled()) {
-                return chain.proceed();
-            }
-            CouiHeadModule.logOnce("blur:" + Config.blurEnabled(),
-                    "setBlurBackgroundEnabled overridden to " + Config.blurEnabled());
-            return chain.proceed(new Object[]{Config.blurEnabled()});
-        }, "NotificationBackgroundView.setBlurBackgroundEnabled");
-    }
-
-    private static float densityOf(Object view) {
-        if (view instanceof View) {
-            return ((View) view).getResources().getDisplayMetrics().density;
-        }
-        return 3f;
-    }
-
     /**
      * 横幅管理器（com.android.systemui...headsup.HeadsUpManagerImpl）：
      *  - showNotification(entry) 前按包名黑名单直接吞掉，横幅不弹；

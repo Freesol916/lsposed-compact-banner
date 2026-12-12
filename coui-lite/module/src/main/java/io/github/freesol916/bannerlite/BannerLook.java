@@ -1,145 +1,126 @@
 package io.github.freesol916.bannerlite;
 
-import android.graphics.Paint;
-import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.LayerDrawable;
+import android.graphics.Outline;
 import android.view.View;
-
-import java.lang.reflect.Method;
+import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 
 /**
- * 横幅材质与形状。
- *
- * ColorOS 的横幅背景是 {@code NotificationBackgroundView}（id=backgroundNormal），它自己 onDraw
- * 画背景，{@code getBackground()} 返回 null —— 所以必须走它自己的公开接口：
- *
- * <pre>
- * setBlurBackgroundEnabled(boolean)   背景模糊开关
- * setDrawableAlpha(int)               背景不透明度
- * setRadius(float, float, boolean)    圆角
- * setCustomBackground(Drawable)       自定义背景（预留，当前未启用）
- * </pre>
- *
- * 每一项都会打日志说明是否真的调用成功，避免“看起来改了但其实没生效”。
+ * 横幅外观调整：圆角、背景不透明度、左右边距、垂直偏移。
+ * 都作用在视图层，不碰系统逻辑，出问题最多是「看起来没变」。
  */
 public final class BannerLook {
-
-    private static final java.util.HashSet<String> LOGGED = new java.util.HashSet<>();
 
     private BannerLook() {
     }
 
     public static void apply(View root) {
-        if (root == null || !Config.enabled()) {
+        if (root == null || !Config.enabled() || !Config.compact()) {
             return;
         }
-        View bg = findBackgroundView(root);
-        if (bg == null) {
-            logOnce("no-bg", "NotificationBackgroundView not found");
-            return;
-        }
-        float density = root.getResources().getDisplayMetrics().density;
+        try {
+            float density = root.getResources().getDisplayMetrics().density;
+            View diagBg = findBackgroundHost(root);
+            if (diagBg != null) {
+                Object base = null, custom = null;
+                try { base = diagBg.getClass().getMethod("getBaseBackgroundLayer").invoke(diagBg); }
+                catch (Throwable ignored) { }
+                try { custom = diagBg.getClass().getMethod("getCustomBackground").invoke(diagBg); }
+                catch (Throwable ignored) { }
+                CouiHeadModule.logOnce("diag", "bg=" + diagBg.getClass().getName()
+                        + " size=" + diagBg.getWidth() + "x" + diagBg.getHeight()
+                        + " base=" + (base == null ? "null" : base.getClass().getSimpleName())
+                        + " custom=" + (custom == null ? "null" : custom.getClass().getSimpleName())
+                        + " viewBg=" + (diagBg.getBackground() == null ? "null" : diagBg.getBackground().getClass().getSimpleName())
+                        + " root=" + root.getClass().getSimpleName()
+                        + " rootSize=" + root.getWidth() + "x" + root.getHeight());
+            }
 
-        boolean blurOk = invoke(bg, "setBlurBackgroundEnabled", new Class<?>[]{boolean.class},
-                Config.blurEnabled());
-        logOnce("blur:" + Config.blurEnabled(),
-                "setBlurBackgroundEnabled(" + Config.blurEnabled() + ") ok=" + blurOk);
-
-        // 不透明度要无条件写一次：系统启动横幅时可能自带一个很低的 alpha，
-        // 只在 <100% 时才设置会让「100%」这种默认值变成没人管，横幅就透成一片。
-        int alphaPct = Config.bgAlpha();
-        boolean alphaOk = invoke(bg, "setDrawableAlpha", new Class<?>[]{int.class},
-                alphaPct * 255 / 100);
-        logOnce("alpha:" + alphaPct, "setDrawableAlpha(" + alphaPct + "%) ok=" + alphaOk);
-
-        int radiusDp = Config.radiusDp();
-        if (radiusDp > 0) {
-            float r = radiusDp * density;
-            boolean ok = invoke(bg, "setRadius", new Class<?>[]{float.class, float.class, boolean.class},
-                    r, r, Boolean.FALSE);
-            logOnce("radius:" + radiusDp, "setRadius(" + radiusDp + "dp) ok=" + ok);
-        }
-
-        int marginDp = Config.marginDp();
-        if (marginDp > 0) {
-            android.view.ViewGroup.LayoutParams lp = root.getLayoutParams();
-            if (lp instanceof android.view.ViewGroup.MarginLayoutParams) {
-                android.view.ViewGroup.MarginLayoutParams mlp = (android.view.ViewGroup.MarginLayoutParams) lp;
-                int m = Math.round(marginDp * density);
-                if (mlp.leftMargin != m || mlp.rightMargin != m) {
-                    mlp.leftMargin = m;
-                    mlp.rightMargin = m;
-                    root.setLayoutParams(mlp);
+            int radiusDp = Config.radiusDp();
+            if (radiusDp > 0) {
+                View host = findBackgroundHost(root);
+                if (host != null) {
+                    final float r = radiusDp * density;
+                    host.setOutlineProvider(new ViewOutlineProvider() {
+                        @Override
+                        public void getOutline(View view, Outline outline) {
+                            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), r);
+                        }
+                    });
+                    host.setClipToOutline(true);
+                    host.invalidateOutline();
                 }
             }
-        }
-    }
 
-    // ------------------------------------------------------------------ 工具
+            int alphaPct = Config.bgAlpha();
+            if (alphaPct < 100) {
+                View host = findBackgroundHost(root);
+                if (host != null && host.getBackground() != null) {
+                    host.getBackground().mutate().setAlpha(alphaPct * 255 / 100);
+                    host.invalidate();
+                }
+            }
 
-    private static Object call(View v, String name, Class<?>[] types, Object... args) {
-        try {
-            Method m = v.getClass().getMethod(name, types);
-            return m.invoke(v, args);
+            int marginDp = Config.marginDp();
+            if (marginDp > 0) {
+                ViewGroup.LayoutParams lp = root.getLayoutParams();
+                if (lp instanceof ViewGroup.MarginLayoutParams) {
+                    ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) lp;
+                    int m = Math.round(marginDp * density);
+                    if (mlp.leftMargin != m || mlp.rightMargin != m) {
+                        mlp.leftMargin = m;
+                        mlp.rightMargin = m;
+                        root.setLayoutParams(mlp);
+                    }
+                }
+            }
+
+            int offsetY = Config.offsetYDp();
+            float target = offsetY * density;
+            if (Math.abs(root.getTranslationY() - target) > 0.5f) {
+                root.setTranslationY(target);
+            }
         } catch (Throwable t) {
-            return null;
+            CouiHeadModule.log("BannerLook failed", t);
         }
     }
 
-    private static boolean invoke(View v, String name, Class<?>[] types, Object... args) {
-        return call(v, name, types, args) != null || succeeded(v, name, types, args);
-    }
-
-    /** 调用无返回值方法时 call() 只能返回 null，单独判断一次是否成功。 */
-    private static boolean succeeded(View v, String name, Class<?>[] types, Object... args) {
-        try {
-            Method m = v.getClass().getMethod(name, types);
-            m.invoke(v, args);
-            return true;
-        } catch (Throwable t) {
-            return false;
-        }
-    }
-
-    private static Drawable asDrawable(Object o) {
-        return o instanceof Drawable ? (Drawable) o : null;
-    }
-
-    /** 找横幅里真正的背景层：优先 id=backgroundNormal，其次按类名匹配。 */
-    private static View findBackgroundView(View root) {
-        View byId = BannerText.findByIdName(root, "backgroundNormal");
-        if (byId != null) {
-            return byId;
-        }
-        return findByClass(root, "NotificationBackgroundView", 0);
-    }
-
-    private static View findByClass(View v, String simpleName, int depth) {
-        if (v == null || depth > 6) {
-            return null;
-        }
-        if (v.getClass().getSimpleName().contains(simpleName)) {
-            return v;
-        }
-        if (v instanceof android.view.ViewGroup) {
-            android.view.ViewGroup g = (android.view.ViewGroup) v;
+    /** 找到横幅里承载卡片背景的那层（通常是最外层带背景的容器）。 */
+    private static View findBackgroundHost(View root) {
+        View found = null;
+        View cur = root;
+        int depth = 0;
+        while (cur instanceof ViewGroup && depth < 4) {
+            ViewGroup g = (ViewGroup) cur;
+            View next = null;
             for (int i = 0; i < g.getChildCount(); i++) {
-                View found = findByClass(g.getChildAt(i), simpleName, depth + 1);
-                if (found != null) {
-                    return found;
+                View child = g.getChildAt(i);
+                if (child.getVisibility() != View.GONE) {
+                    next = child;
+                    break;
+                }
+            }
+            if (next == null) {
+                break;
+            }
+            if (next.getBackground() != null) {
+                found = next;
+                break;
+            }
+            cur = next;
+            depth++;
+        }
+        if (found == null) {
+            ViewGroup g = root instanceof ViewGroup ? (ViewGroup) root : null;
+            if (g != null) {
+                for (int i = 0; i < g.getChildCount(); i++) {
+                    View child = g.getChildAt(i);
+                    if (child.getBackground() != null) {
+                        return child;
+                    }
                 }
             }
         }
-        return null;
-    }
-
-    private static void logOnce(String key, String message) {
-        if (LOGGED.size() > 64) {
-            LOGGED.clear();
-        }
-        if (LOGGED.add(key)) {
-            CouiHeadModule.log(message);
-        }
+        return found;
     }
 }

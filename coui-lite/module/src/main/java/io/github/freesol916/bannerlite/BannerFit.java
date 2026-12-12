@@ -73,6 +73,12 @@ final class BannerFit {
         if (v.getBackground() != null) {
             return changed;         // 带背景的这一层就是卡片本身，不能收
         }
+        // ColorOS 的 NotificationBackgroundView 自己 onDraw 画背景，getBackground() 恒为 null，
+        // 而且它通常没有子 View —— 只按上面那条判断会把它当成空容器 GONE 掉，
+        // 横幅就变成全透明只剩一个图标。凡是这类自绘背景层一律放过。
+        if (isSelfDrawnBackground(v)) {
+            return changed;
+        }
         if (hasVisibleChild(v)) {
             return changed;
         }
@@ -90,6 +96,26 @@ final class BannerFit {
         CouiHeadModule.logOnce("collapse:" + v.getClass().getSimpleName(),
                 "collapse empty bar: " + v.getClass().getSimpleName() + " h=" + v.getHeight());
         return true;
+    }
+
+    /** 判断是不是系统自绘的背景层（不靠 View.background，而是自己 onDraw）。 */
+    private static boolean isSelfDrawnBackground(View v) {
+        String cn = v.getClass().getSimpleName();
+        if (cn.contains("Background") || cn.contains("background")) {
+            return true;
+        }
+        int id = v.getId();
+        if (id != View.NO_ID) {
+            try {
+                String name = v.getResources().getResourceEntryName(id);
+                if (name != null && name.toLowerCase(java.util.Locale.ROOT).contains("background")) {
+                    return true;
+                }
+            } catch (Throwable ignored) {
+                // 资源名拿不到就按类名判断
+            }
+        }
+        return false;
     }
 
     private static boolean hasVisibleChild(View v) {
@@ -123,6 +149,10 @@ final class BannerFit {
             ViewGroup g = (ViewGroup) parent;
             if (g == root) {
                 break;              // HeadsUpLayout 是窗口容器，尺寸由系统动画控制，不动
+            }
+            if (isSelfDrawnBackground(g)) {
+                cur = g;
+                continue;       // 背景层的高度交给系统，别改成 WRAP_CONTENT
             }
             LayoutParams lp = g.getLayoutParams();
             if (lp != null && lp.height > 0) {

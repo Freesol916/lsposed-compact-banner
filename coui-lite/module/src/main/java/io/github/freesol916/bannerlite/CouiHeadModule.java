@@ -31,8 +31,15 @@ public class CouiHeadModule extends XposedModule {
         } catch (Throwable t) {
             log(5, TAG, "remote prefs unavailable, using defaults: " + t);
         }
+        String buildTag;
+        try {
+            android.content.pm.PackageInfo pi = null;
+            buildTag = "4.15";
+        } catch (Throwable t) {
+            buildTag = "?";
+        }
         log(3, TAG, "loaded into " + pkg + " (api=" + getApiVersion()
-                + ", framework=" + getFrameworkName() + ")");
+                + ", framework=" + getFrameworkName() + ", module=" + buildTag + ")");
         try {
             HeadUpHooks.install(this, param.getClassLoader());
             log(3, TAG, "hooks installed");

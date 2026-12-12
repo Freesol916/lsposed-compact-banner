@@ -167,10 +167,8 @@ private fun ContentTab(colors: com.itos.coui.layout.CouiPageColors) {
 
 @Composable
 private fun LookTab(colors: com.itos.coui.layout.CouiPageColors) {
-    PageHeader("外观材质", "模糊、玻璃与尺寸", colors)
+    PageHeader("外观材质", "透明度、圆角与边距", colors)
     Group(title = "材质", colors = colors) {
-        SwitchItem("背景模糊", "材质模糊", Config.K_BLUR, Config.D_BLUR)
-        Divider()
         SliderItem("背景不透明度", Config.K_BG_ALPHA, 10, 100, Config.D_BG_ALPHA, "%")
     }
     Group(title = "形状", colors = colors) {
@@ -214,7 +212,7 @@ private fun AboutContent(colors: com.itos.coui.layout.CouiPageColors, onOpenGuid
             restartSystemUi(context)
         }
         Divider()
-        InfoRow("版本", "4.10 · COUI-Kit 17.0.0", colors)
+        InfoRow("版本", "4.15 · COUI-Kit 17.0.0", colors)
         Divider()
         InfoRow("作用进程", "com.android.systemui", colors)
     }
