@@ -103,9 +103,41 @@ public class CompactBannerModule extends XposedModule {
                     return forced ? (Object) Boolean.TRUE : chain.proceed();
                 });
         log(3, TAG, "hooked " + CLS_BANNER_HELPER + "#isSimpleBannerEnable");
+
+        // 点击横幅时，若该通知带有快捷回复（RemoteInput），ColorOS 会走
+        // onClick -> hideBanner + pipReply(sbn, null) -> startZoomWindow，
+        // 拉起小窗回复。横幅本来就小，点一下就弹小窗非常容易误触。
+        // 这里把 pipReply 直接截断：小窗不再拉起，横幅照常收起。
+        Method pip = null;
+        for (Method mm : helper.getDeclaredMethods()) {
+            if ("pipReply".equals(mm.getName())) {
+                pip = mm;
+                break;
+            }
+        }
+        if (pip != null) {
+            pip.setAccessible(true);
+            hook(pip)
+                    .setId("compact_banner.block_pip_reply")
+                    .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
+                    .intercept(chain -> {
+                        int n = PIP_BLOCKED.incrementAndGet();
+                        if (n <= 5 || n % 30 == 0) {
+                            log(3, TAG, "pipReply blocked (tap won't open the reply window) #" + n);
+                        }
+                        return null;      // 不调用原方法 = 不拉起小窗
+                    });
+            log(3, TAG, "hooked " + CLS_BANNER_HELPER + "#pipReply (reply window disabled)");
+        } else {
+            log(5, TAG, "pipReply not found, tap may still open the reply window");
+        }
     }
 
     private static final java.util.concurrent.atomic.AtomicInteger CALLS =
+            new java.util.concurrent.atomic.AtomicInteger();
+
+    /** pipReply 被拦下来的次数，用于日志。 */
+    private static final java.util.concurrent.atomic.AtomicInteger PIP_BLOCKED =
             new java.util.concurrent.atomic.AtomicInteger();
 
     /** MessagingStyle.Message 反射句柄，懒加载缓存，避免每条通知都 Class.forName。 */
