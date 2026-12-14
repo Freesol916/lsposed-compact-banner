@@ -1,6 +1,29 @@
 # 全局简洁横幅（ColorOS 17）
 
+<p align="center">
+  <a href="https://github.com/Freesol916/lsposed-compact-banner/releases/latest">
+    <img alt="Release" src="https://img.shields.io/github/v/release/Freesol916/lsposed-compact-banner?style=for-the-badge&labelColor=0d1117&color=00e5ff&logo=github&logoColor=white">
+  </a>
+  <a href="https://github.com/Freesol916/lsposed-compact-banner/releases">
+    <img alt="Downloads" src="https://img.shields.io/github/downloads/Freesol916/lsposed-compact-banner/total?style=for-the-badge&labelColor=0d1117&color=39ff88&logo=android&logoColor=white">
+  </a>
+  <a href="https://github.com/Xposed-Modules-Repo/io.github.freesol916.compactbanner">
+    <img alt="LSPosed" src="https://img.shields.io/badge/LSPosed-API%20102-a855f7?style=for-the-badge&labelColor=0d1117">
+  </a>
+  <img alt="Target" src="https://img.shields.io/badge/ColorOS%2017-ff5c8a?style=for-the-badge&labelColor=0d1117">
+</p>
+
 **简体中文** | [English](README.en.md)
+
+## 功能
+
+- **任何界面都用简洁横幅**：hook `FullScreenBannerHelper#isSimpleBannerEnable` 强制返回 true，不修改通知的布局与材质
+- **上滑静音**：把横幅滑走后，该应用的通知横幅静音一段时间（预设 5 分钟 / 30 分钟 / 1 小时 / 6 小时 / 24 小时，也支持 1-1440 分钟自定义），期间通知仍进通知栏
+- **点击不拉起小窗回复**：点击横幅只收起，不弹快捷回复小窗，避免误触
+- **重启系统界面**：设置页内置按钮，先校验 root 再执行，改完 hooks 不用开终端
+- **检查更新**：读 LSPosed 仓库最新 release 与本地版本比对，有新版本直接跳转下载
+
+设置界面基于 Compose + [COUI-Kit](https://github.com/itoseo/COUI-Kit)，与 ColorOS 视觉一致。
 
 把 ColorOS 的「**全屏时**显示简洁横幅通知」变成**任何界面都生效**的 LSPosed 模块。
 
