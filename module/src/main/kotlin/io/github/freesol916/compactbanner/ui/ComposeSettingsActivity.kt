@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.freesol916.compactbanner.BuildConfig
 import com.itos.coui.layout.CouiPageColors
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Divider
@@ -99,6 +100,10 @@ private const val K_BLOCK_REPLY = "block_reply_click"
 
 private const val GITHUB_URL = "https://github.com/Freesol916"
 private const val COOLAPK_URL = "https://www.coolapk.com/u/3408570"
+private const val REPO_URL = "https://github.com/Freesol916/lsposed-compact-banner"
+private const val RELEASE_API =
+    "https://api.github.com/repos/Xposed-Modules-Repo/io.github.freesol916.compactbanner/releases/latest"
+private const val RELEASE_PAGE = REPO_URL + "/releases"
 
 /** 静音时长预设：5 分钟到 24 小时，排成一行。 */
 private val PRESETS = listOf(5, 30, 60, 360, 1440)
@@ -416,17 +421,19 @@ private fun AboutTab(colors: CouiPageColors, padding: PaddingValues, context: Co
         PageHeader("关于", "全局简洁横幅", colors)
 
         Group(title = "链接", colors = colors) {
-            NavRow("GitHub", "github.com/Freesol916", colors) { openUrl(context, GITHUB_URL) }
+            NavRow("模块仓库", "github.com/Freesol916/lsposed-compact-banner", colors) {
+                openUrl(context, REPO_URL)
+            }
+            Divider()
+            NavRow("GitHub", "@Freesol916", colors) { openUrl(context, GITHUB_URL) }
             Divider()
             NavRow("酷安", "丁丁兄弟", colors) { openUrl(context, COOLAPK_URL) }
         }
 
-        Group(title = "信息", colors = colors) {
-            InfoRow("版本", "2.0", colors)
-            Divider()
-            InfoRow("作用进程", "com.android.systemui", colors)
-            Divider()
-            InfoRow("框架", "LibXposed API 102", colors)
+        Group(title = "更新", colors = colors) {
+            NavRow("检查更新", "当前版本 " + BuildConfig.VERSION_NAME, colors) {
+                checkUpdate(context)
+            }
         }
 
         Text(
@@ -438,6 +445,55 @@ private fun AboutTab(colors: CouiPageColors, padding: PaddingValues, context: Co
                 .padding(horizontal = 20.dp, vertical = 12.dp),
         )
     }
+}
+
+/**
+ * 检查更新：查 LSPosed 仓库最新 release 的 tag（形如 6-2.3），
+ * 取后半段和本地 versionName 比对。失败只报错，不假装是最新版。
+ */
+private fun checkUpdate(context: Context) {
+    val current = BuildConfig.VERSION_NAME
+    android.widget.Toast.makeText(context, "正在检查更新…", android.widget.Toast.LENGTH_SHORT).show()
+    Thread {
+        var message: String
+        var latest: String? = null
+        try {
+            val conn = (java.net.URL(RELEASE_API).openConnection() as java.net.HttpURLConnection).apply {
+                connectTimeout = 8000
+                readTimeout = 8000
+                requestMethod = "GET"
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("User-Agent", "compactbanner")
+            }
+            val body = try {
+                conn.inputStream.bufferedReader().use { it.readText() }
+            } finally {
+                conn.disconnect()
+            }
+            val tag = Regex("\"tag_name\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.get(1).orEmpty()
+            latest = tag.substringAfterLast('-').ifEmpty { tag }
+            message = when {
+                latest.isEmpty() -> "没取到版本号，稍后再试"
+                latest == current -> "已是最新版本 $current"
+                else -> "有新版本 $latest（当前 $current），点这里去下载"
+            }
+        } catch (t: Throwable) {
+            message = "检查失败：${t.javaClass.simpleName}"
+        }
+        val hasNew = latest != null && latest.isNotEmpty() && latest != current
+        Handler(Looper.getMainLooper()).post {
+            if (hasNew) {
+                android.app.AlertDialog.Builder(context)
+                    .setTitle("发现新版本 $latest")
+                    .setMessage("当前 $current")
+                    .setPositiveButton("去下载") { _, _ -> openUrl(context, RELEASE_PAGE) }
+                    .setNegativeButton("以后再说", null)
+                    .show()
+            } else {
+                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }.start()
 }
 
 // ------------------------------------------------------------------ 组件
