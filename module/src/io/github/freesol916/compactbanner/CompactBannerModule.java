@@ -37,6 +37,8 @@ public class CompactBannerModule extends XposedModule {
             "com.oplus.systemui.notification.interruption.fullscreenbanner.FullScreenBannerHelper";
     private static final String CLS_ENTRY =
             "com.android.systemui.statusbar.notification.collection.NotificationEntry";
+    private static final String CLS_HUN_IMPL =
+            "com.android.systemui.statusbar.notification.headsup.HeadsUpManagerImpl";
 
     private static final String K_TITLE = "android.title";
     private static final String K_TEXT = "android.text";
@@ -47,6 +49,13 @@ public class CompactBannerModule extends XposedModule {
 
     /** 回填正文的最大长度，太长会把简洁横幅撑开。 */
     private static final int MAX_LEN = 512;
+
+    /** 上滑收起横幅后，该应用的通知横幅静音时长。 */
+    private static final long MUTE_MS = 5 * 60 * 1000L;
+
+    /** 包名 -> 静音到期时间戳。过期自动失效，不需要定时器。 */
+    private static final java.util.concurrent.ConcurrentHashMap<String, Long> MUTED =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     @Override
     public void onPackageReady(PackageReadyParam param) {
@@ -130,6 +139,106 @@ public class CompactBannerModule extends XposedModule {
             log(3, TAG, "hooked " + CLS_BANNER_HELPER + "#pipReply (reply window disabled)");
         } else {
             log(5, TAG, "pipReply not found, tap may still open the reply window");
+        }
+
+        // 上滑收起横幅 = HeadsUpManager.snooze(sbn)，用户主动表达"这条别烦我"。
+        // 顺着这个信号把该应用静音 5 分钟：期间它的横幅一律不弹，通知照常在通知栏里。
+        installMuteHooks(cl, entry);
+    }
+
+    private void installMuteHooks(ClassLoader cl, Class<?> entryCls) {
+        Class<?> hunImpl;
+        try {
+            hunImpl = Class.forName(CLS_HUN_IMPL, false, cl);
+        } catch (Throwable t) {
+            log(5, TAG, "HeadsUpManagerImpl not found, swipe-to-mute unavailable");
+            return;
+        }
+
+        // 1. 记录静音
+        try {
+            Method snooze = hunImpl.getDeclaredMethod("snooze",
+                    android.service.notification.StatusBarNotification.class);
+            snooze.setAccessible(true);
+            hook(snooze)
+                    .setId("compact_banner.swipe_mute")
+                    .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
+                    .intercept(chain -> {
+                        try {
+                            Object sbn = chain.getArg(0);
+                            String pkg = packageOf(sbn);
+                            if (pkg != null) {
+                                MUTED.put(pkg, System.currentTimeMillis() + MUTE_MS);
+                                log(3, TAG, "banner swiped away, muting " + pkg + " for 5 min");
+                            }
+                        } catch (Throwable t) {
+                            log(5, TAG, "snooze bookkeeping failed: " + t);
+                        }
+                        return chain.proceed();
+                    });
+            log(3, TAG, "hooked " + CLS_HUN_IMPL + "#snooze (swipe to mute 5 min)");
+        } catch (Throwable t) {
+            log(5, TAG, "hook snooze failed: " + t);
+        }
+
+        // 2. 静音期内拦掉横幅
+        try {
+            Method show = hunImpl.getDeclaredMethod("showNotification", entryCls, boolean.class);
+            show.setAccessible(true);
+            hook(show)
+                    .setId("compact_banner.mute_suppress")
+                    .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
+                    .intercept(chain -> {
+                        String pkg = null;
+                        try {
+                            pkg = packageOfEntry(chain.getArg(0));
+                        } catch (Throwable ignored) {
+                        }
+                        if (pkg != null && isMuted(pkg)) {
+                            long left = (MUTED.get(pkg) - System.currentTimeMillis()) / 1000;
+                            log(3, TAG, "suppressed banner for " + pkg + " (" + left + "s left)");
+                            return null;      // 不执行 = 这条通知不弹横幅
+                        }
+                        return chain.proceed();
+                    });
+            log(3, TAG, "hooked " + CLS_HUN_IMPL + "#showNotification (muted packages suppressed)");
+        } catch (Throwable t) {
+            log(5, TAG, "hook showNotification failed: " + t);
+        }
+    }
+
+    private static boolean isMuted(String pkg) {
+        Long until = MUTED.get(pkg);
+        if (until == null) {
+            return false;
+        }
+        if (System.currentTimeMillis() >= until) {
+            MUTED.remove(pkg);
+            return false;
+        }
+        return true;
+    }
+
+    private static String packageOf(Object sbn) {
+        if (sbn == null) {
+            return null;
+        }
+        try {
+            return (String) sbn.getClass().getMethod("getPackageName").invoke(sbn);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static String packageOfEntry(Object entry) {
+        if (entry == null) {
+            return null;
+        }
+        try {
+            Object sbn = entry.getClass().getMethod("getSbn").invoke(entry);
+            return packageOf(sbn);
+        } catch (Throwable t) {
+            return null;
         }
     }
 
