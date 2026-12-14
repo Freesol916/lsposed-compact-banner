@@ -50,9 +50,6 @@ public class CompactBannerModule extends XposedModule {
     /** 回填正文的最大长度，太长会把简洁横幅撑开。 */
     private static final int MAX_LEN = 512;
 
-    /** 上滑收起横幅后，该应用的通知横幅静音时长。 */
-    private static final long MUTE_MS = 5 * 60 * 1000L;
-
     /** 包名 -> 静音到期时间戳。过期自动失效，不需要定时器。 */
     private static final java.util.concurrent.ConcurrentHashMap<String, Long> MUTED =
             new java.util.concurrent.ConcurrentHashMap<>();
@@ -63,6 +60,11 @@ public class CompactBannerModule extends XposedModule {
         String pkg = param.getPackageName();
         if (!TARGET_PKG.equals(pkg)) {
             return;
+        }
+        try {
+            prefs = getRemotePreferences("config");
+        } catch (Throwable t) {
+            log(5, TAG, "remote prefs unavailable: " + t);
         }
         log(3, TAG, "loaded into " + pkg + " (api=" + getApiVersion() + ", framework=" + getFrameworkName() + ")");
         try {
@@ -130,6 +132,9 @@ public class CompactBannerModule extends XposedModule {
                     .setId("compact_banner.block_pip_reply")
                     .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
                     .intercept(chain -> {
+                        if (!blockReplyClick()) {
+                            return chain.proceed();     // 开关关掉就走系统原逻辑
+                        }
                         int n = PIP_BLOCKED.incrementAndGet();
                         if (n <= 5 || n % 30 == 0) {
                             log(3, TAG, "pipReply blocked (tap won't open the reply window) #" + n);
@@ -167,9 +172,11 @@ public class CompactBannerModule extends XposedModule {
                         try {
                             Object sbn = chain.getArg(0);
                             String pkg = packageOf(sbn);
-                            if (pkg != null) {
-                                MUTED.put(pkg, System.currentTimeMillis() + MUTE_MS);
-                                log(3, TAG, "banner swiped away, muting " + pkg + " for 5 min");
+                            if (pkg != null && muteEnabled()) {
+                                long ms = muteMillis();
+                                MUTED.put(pkg, System.currentTimeMillis() + ms);
+                                log(3, TAG, "banner swiped away, muting " + pkg
+                                        + " for " + (ms / 60000L) + " min");
                             }
                         } catch (Throwable t) {
                             log(5, TAG, "snooze bookkeeping failed: " + t);
@@ -207,6 +214,39 @@ public class CompactBannerModule extends XposedModule {
         }
     }
 
+    private boolean muteEnabled() {
+        try {
+            return prefs == null || prefs.getBoolean("mute_enabled", true);
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
+    private long muteMillis() {
+        int m = 5;
+        try {
+            if (prefs != null) {
+                m = prefs.getInt("mute_minutes", 5);
+            }
+        } catch (Throwable ignored) {
+        }
+        if (m < 1) {
+            m = 5;
+        }
+        if (m > 1440) {
+            m = 1440;
+        }
+        return m * 60_000L;
+    }
+
+    private boolean blockReplyClick() {
+        try {
+            return prefs == null || prefs.getBoolean("block_reply_click", true);
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
     private static boolean isMuted(String pkg) {
         Long until = MUTED.get(pkg);
         if (until == null) {
@@ -241,6 +281,9 @@ public class CompactBannerModule extends XposedModule {
             return null;
         }
     }
+
+    /** 设置页写入的配置，SystemUI 进程里通过 lspd 代理读取。 */
+    private android.content.SharedPreferences prefs;
 
     private static final java.util.concurrent.atomic.AtomicInteger CALLS =
             new java.util.concurrent.atomic.AtomicInteger();

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="module_name">全局简洁横幅</string>
+    <string name="module_desc">让 ColorOS 的「简洁横幅通知」在任何界面都生效，不再只限全屏（LibXposed API 102，作用域 com.android.systemui）</string>
+</resources>
